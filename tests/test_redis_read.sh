@@ -4,15 +4,15 @@ set -u
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/test_helper.sh"
 
 ENTRY="$TEST_ROOT/bin/redistoolbox"
-export HOME="$TEST_TMP_ROOT/home"
-mkdir -p "$HOME" "$TEST_TMP_ROOT/mockbin"
+export HOME="$TEST_TMP_ROOT/home-redis-read"
+mkdir -p "$HOME" "$TEST_TMP_ROOT/mockbin-redis-read"
 MOCK_LOG="$TEST_TMP_ROOT/redis-cli.log"
 export MOCK_LOG
-CRED="$TEST_TMP_ROOT/redis.pass"
+CRED="$TEST_TMP_ROOT/redis-read.pass"
 printf 'S3CRETPASS\n' > "$CRED"
 chmod 600 "$CRED"
 
-cat > "$TEST_TMP_ROOT/mockbin/redis-cli" <<'SH'
+cat > "$TEST_TMP_ROOT/mockbin-redis-read/redis-cli" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$MOCK_LOG"
 printf 'auth=%s\n' "${REDISCLI_AUTH:+set}" >> "$MOCK_LOG"
@@ -76,8 +76,8 @@ OUT
   *) printf 'ERR unknown command\n'; exit 1 ;;
 esac
 SH
-chmod +x "$TEST_TMP_ROOT/mockbin/redis-cli"
-export PATH="$TEST_TMP_ROOT/mockbin:$PATH"
+chmod +x "$TEST_TMP_ROOT/mockbin-redis-read/redis-cli"
+export PATH="$TEST_TMP_ROOT/mockbin-redis-read:$PATH"
 
 assert_exit_code 0 "$ENTRY" instance add demo --host 127.0.0.1 --port 6379 --user monitor --credential-file "$CRED"
 assert_exit_code 0 "$ENTRY" instance add replica --host 127.0.0.1 --port 6380 --user monitor --credential-file "$CRED"

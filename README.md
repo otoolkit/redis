@@ -4,7 +4,7 @@
 
 离线可用、可交互、可扩展的 Redis 运维工具箱，支持 Redis / Valkey / Sentinel / Cluster。
 
-> 当前版本 **0.2.0（只读基础层）**：在 0.1.0 骨架上实现 `redis_exec`（连接/认证/超时）与 `redis info|memory|keyspace|replication|slowlog` 只读子命令。
+> 当前版本 **0.3.0（只读查询 + 拓扑/配置审计 + 采样 + RDB 备份）**：已实现 `redis_exec` 基础层、`redis` 只读/拓扑/配置审计/ACL/采样子命令，以及 `backup create|list|verify` 与 `restore` 演练/落盘。
 
 > 统一官网：[https://otoolkit.github.io/#redis](https://otoolkit.github.io/#redis) · 所属组织：[OToolkit](https://github.com/otoolkit)
 
@@ -34,7 +34,9 @@
 | `instance` | 实例配置管理（list/path/show/add/use/current/remove/validate） |
 | `info [-i NAME]` | 工具箱与实例概况（只读） |
 | `ping [-i NAME]` | 实例连通性/可用性探测 |
-| `redis <info\|memory\|keyspace\|replication\|slowlog>` | Redis 只读查询（支持 `-i NAME`、`--json`、`--limit`、`--timeout`） |
+| `redis <info\|memory\|keyspace\|replication\|slowlog\|persistence\|clients\|latency\|sentinel\|cluster\|config\|audit\|acl\|scan\|bigkeys\|ttl\|prefix>` | Redis 只读查询、拓扑/配置审计与安全采样（支持 `-i NAME`、`--json`、`--limit`、`--count`、`--top`、`--match`、`--timeout`） |
+| `backup create\|list\|verify` | RDB 备份创建（清单 + sha256）、列表与校验 |
+| `restore <FILE.rdb>` | 恢复预检/演练；`--dest` + `--apply` + `--yes` 落盘（默认演练） |
 | `health [scope] [--json]` | 基础健康巡检（退出码 1 表示有 FAIL） |
 | `extend` | 扩展管理（list/path/new/doc） |
 | `embed` | 嵌出基础库到其他工程（to DIR / api） |
@@ -68,6 +70,19 @@
 - 默认超时 5 秒，可通过 `--timeout` 或配置 `RDTB_TIMEOUT` 覆盖。
 - `slowlog` 默认只显示 ID/时间/耗时/命令名，参数以 `<redacted>` 隐藏；`--limit` 范围 1..128，默认 10。
 - `redis info` 默认输出原始 INFO；`--json` 输出按分区嵌套的单行 JSON。
+- 其它只读能力：`persistence`、`clients`、`latency [latest|doctor|history EVENT]`、`sentinel <masters|master NAME|replicas NAME|sentinels NAME|ckquorum NAME|master-addr NAME>`、`cluster <info|nodes|slots>`、`config <show|get PATTERN>`、`audit`、`acl <whoami|list|cat|getuser USER>`。
+- 安全采样：`scan`（`--match`、`--count`、`--limit`）、`bigkeys`（按类型采样大小 + `--top`）、`ttl`（TTL 分桶）、`prefix`（前缀 Top N）；全部基于限量的 `SCAN` 采样，禁止 `KEYS *`。
+- 敏感配置值（`requirepass`、`masterauth`、`auth-pass`）默认以 `<redacted>` 输出；ACL 密码哈希也会脱敏。
+
+## RDB 备份与恢复
+
+    redistoolbox backup create [-i NAME] [-o DIR] [--tag TAG]
+    redistoolbox backup list [-o DIR]
+    redistoolbox backup verify <FILE.rdb>
+    redistoolbox restore <FILE.rdb> [--dest DIR] [--name dump.rdb] [--apply] [--yes] [--force]
+
+- `backup create` 通过 `redis-cli --rdb` 导出 RDB，生成 `<file>.manifest`（含 host/port/size/sha256），文件权限 600。
+- `restore` 默认只做校验并打印恢复步骤；只有 `--apply --dest DIR --yes` 才复制到目标数据目录，目标已存在时需 `--force`。恢复不会自动停启 Redis 服务，需按提示人工操作。
 
 ## 工程结构
 

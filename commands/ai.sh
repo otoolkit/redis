@@ -61,6 +61,12 @@ Redis 概况	redistoolbox redis info -i prod-redis	支持 --json；分区 server
 内存容量	redistoolbox redis memory -i prod-redis --json	used_memory / maxmemory / 碎片率
 主从状态	redistoolbox redis replication -i prod-redis	role / master_link_status / slaveN
 慢命令	redistoolbox redis slowlog -i prod-redis --limit 10	默认隐藏命令参数
+哨兵主节点	redistoolbox redis sentinel master-addr mymaster -i sentinel	SENTINEL get-master-addr-by-name
+集群状态	redistoolbox redis cluster info -i cluster	支持 --json
+配置审计	redistoolbox redis audit -i prod-redis --json	只读，字段脱敏
+大 Key 采样	redistoolbox redis bigkeys --match 'user:*' --limit 500 --top 10	SCAN 限量采样
+RDB 备份	redistoolbox backup create -i prod-redis --tag daily	生成 manifest 与 sha256
+恢复演练	redistoolbox restore <file.rdb>	默认演练；--apply --dest DIR --yes 才复制
 EOF
   return 0
 }

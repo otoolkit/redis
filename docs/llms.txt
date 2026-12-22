@@ -5,7 +5,7 @@
 ## 入口
 
 - CLI: redistoolbox
-- 版本: 0.2.0（只读基础层）
+- 版本: 0.3.0（扩展只读/配置审计/采样/备份版）
 - 官网: https://otoolkit.github.io/#redis
 - 公开 API: redis_* / rdtb_*；配置键前缀: RDTB_*
 - 基础层入口: lib/bootstrap.sh
@@ -15,7 +15,9 @@
 version / doctor / llms / ai [guide|commands|recipes] / cheat [list|show TOPIC]
 instance list|path|show|add|use|current|remove|validate
 info [-i NAME] / ping [-i NAME] / health [scope] [--json]
-redis info|memory|keyspace|replication|slowlog [-i NAME] [--json] [--limit N] [--timeout SEC]
+redis info|memory|keyspace|replication|slowlog|persistence|clients|latency|sentinel|cluster|config|audit|acl|scan|bigkeys|ttl|prefix [-i NAME] [--json] [--limit N] [--count N] [--top N] [--match PATTERN] [--timeout SEC]
+backup create|list|verify [-i INSTANCE] [-o DIR] [--tag TAG] / backup verify FILE
+restore FILE [--dest DIR] [--name dump.rdb] [--apply] [--yes] [--force]
 extend / embed / api
 
 ## 用法约定
@@ -33,5 +35,6 @@ extend / embed / api
 
 ## 当前范围
 
-- 已实现：实例配置、连接探测、redis_exec 基础层、redis info/memory/keyspace/replication/slowlog 只读查询。
-- 待实现：哨兵/集群拓扑、慢查询深度分析、大 Key/前缀/TTL 采样、RDB/AOF 备份恢复、ACL 与配置审计、写操作保护。
+- 已实现：实例配置、连接探测、redis_exec 基础层；redis 只读查询（info/memory/keyspace/replication/slowlog/persistence/clients/latency）、拓扑（sentinel/cluster）、配置与审计（config/audit/acl）、安全采样（scan/bigkeys/ttl/prefix）；RDB 备份（backup create/list/verify）与恢复（restore 默认演练，--apply 落盘需 --dest 与 --yes）。
+- 尚未实现：AOF 文件备份、集群多节点自动扫描、实时写入类命令（config set/replicaof/flush/kill 等仍不暴露）。
+- 备份/恢复只处理本地文件；恢复后需人工停启 Redis 实例；生产环境请先在隔离实例验证。

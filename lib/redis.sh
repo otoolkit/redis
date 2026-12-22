@@ -788,3 +788,81 @@ redis_info_to_json() {
   printf '%s\n' "$__ij_out"
   return 0
 }
+
+# ---------- RDB 备份 / 清单校验 ----------
+redis_backup_verify_file() {
+  local __f=${1:-} __mf="" __want="" __got=""
+  if [ -z "$__f" ]; then log_error "缺少备份文件参数"; return "$SK_USAGE"; fi
+  if [ ! -r "$__f" ]; then log_error "备份文件不存在: $__f"; return "$SK_PRECOND"; fi
+  __mf="$__f.manifest"
+  if [ ! -r "$__mf" ]; then log_error "备份清单不存在: $__mf"; return "$SK_PRECOND"; fi
+  __want=$(awk -F= '$1 == "sha256" { print $2; exit }' "$__mf" 2>/dev/null || true)
+  if [ -z "$__want" ]; then log_error "备份清单缺少 sha256: $__mf"; return "$SK_VERIFY"; fi
+  __got=$(os_sha256 "$__f" 2>/dev/null || true)
+  if [ -z "$__got" ]; then log_error "无法计算 sha256: $__f"; return "$SK_ERR"; fi
+  if [ "$__got" != "$__want" ]; then
+    log_error "sha256 不一致: 期望 $__want 实际 $__got"
+    return "$SK_VERIFY"
+  fi
+  return 0
+}
+
+# redis_dump_rdb INSTANCE OUTFILE —— 通过 redis-cli --rdb 导出 RDB
+redis_dump_rdb() {
+  local __inst=${1:-} __out=${2:-} __file="" __bin="" __host="" __port="" __db="" __user="" __cred="" __pw=""
+  if [ -z "$__inst" ] || [ -z "$__out" ]; then log_error "用法: redis_dump_rdb INSTANCE OUTFILE"; return "$SK_USAGE"; fi
+  __file=$(redis_instance_file "$__inst") || { log_error "实例名非法: $__inst"; return "$SK_USAGE"; }
+  if [ ! -r "$__file" ]; then log_error "实例不存在: $__inst"; return "$SK_PRECOND"; fi
+  __bin=$(redis_cli_bin)
+  if ! os_has_cmd "$__bin"; then log_error "缺少客户端: $__bin"; return "$SK_PRECOND"; fi
+  __host=$(redis_profile_get "$__file" RDTB_HOST "127.0.0.1")
+  __port=$(redis_profile_get "$__file" RDTB_PORT "6379")
+  __db=$(redis_profile_get "$__file" RDTB_DB "0")
+  __user=$(redis_profile_get "$__file" RDTB_USER "")
+  __cred=$(redis_profile_get "$__file" RDTB_CREDENTIAL_FILE "")
+  if [ -n "$__cred" ]; then
+    if [ ! -r "$__cred" ]; then log_error "凭证文件不可读: $__cred"; return "$SK_PRECOND"; fi
+    __pw=$(awk 'NF && $0 !~ /^[[:space:]]*#/ { print; exit }' "$__cred" 2>/dev/null || true)
+  fi
+  local -a __a=()
+  __a[${#__a[@]}]="-h"; __a[${#__a[@]}]="$__host"
+  __a[${#__a[@]}]="-p"; __a[${#__a[@]}]="$__port"
+  __a[${#__a[@]}]="-n"; __a[${#__a[@]}]="$__db"
+  if [ -n "$__user" ]; then __a[${#__a[@]}]="--user"; __a[${#__a[@]}]="$__user"; fi
+  local __tls="" __v=""
+  __tls=$(redis_profile_get "$__file" RDTB_TLS "0")
+  case "$__tls" in
+    1 | true | yes | on)
+      __a[${#__a[@]}]="--tls"
+      __v=$(redis_profile_get "$__file" RDTB_TLS_CACERT "")
+      if [ -n "$__v" ]; then __a[${#__a[@]}]="--cacert"; __a[${#__a[@]}]="$__v"; fi
+      __v=$(redis_profile_get "$__file" RDTB_TLS_CERT "")
+      if [ -n "$__v" ]; then __a[${#__a[@]}]="--cert"; __a[${#__a[@]}]="$__v"; fi
+      __v=$(redis_profile_get "$__file" RDTB_TLS_KEY "")
+      if [ -n "$__v" ]; then __a[${#__a[@]}]="--key"; __a[${#__a[@]}]="$__v"; fi
+      ;;
+  esac
+  __a[${#__a[@]}]="--no-auth-warning"
+  __a[${#__a[@]}]="--rdb"; __a[${#__a[@]}]="$__out"
+  local __t=${RDTB_EXEC_TIMEOUT:-}
+  [ -n "$__t" ] || __t=$(redis_conf RDTB_TIMEOUT "5")
+  local __err="" __rc=0 __emsg=""
+  __err=$(mktemp "${TMPDIR:-/tmp}/redistoolbox-rdb.XXXXXX") || return "$SK_ERR"
+  if [ -n "$__pw" ]; then
+    ( export REDISCLI_AUTH="$__pw"; run_timeout "$__t" "$__bin" ${__a[@]+"${__a[@]}"} >/dev/null 2>"$__err" ) || __rc=$?
+  else
+    run_timeout "$__t" "$__bin" ${__a[@]+"${__a[@]}"} >/dev/null 2>"$__err" || __rc=$?
+  fi
+  __emsg=$(awk 'NR==1 { print; exit }' "$__err" 2>/dev/null || true)
+  rm -f "$__err"
+  if [ "$__rc" -ne 0 ]; then
+    if [ "$__rc" -eq 124 ]; then log_error "RDB 导出超时（${__t}s）: $__inst"; return "$SK_NET"; fi
+    log_error "RDB 导出失败: $__inst（rc=$__rc）${__emsg:+: $__emsg}"
+    return "$SK_NET"
+  fi
+  if [ ! -s "$__out" ]; then
+    log_error "RDB 文件为空或未生成: $__out"
+    return "$SK_ERR"
+  fi
+  return 0
+}
