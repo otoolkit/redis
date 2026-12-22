@@ -5,7 +5,7 @@
 ## 入口
 
 - CLI: redistoolbox
-- 版本: 0.1.0（骨架）
+- 版本: 0.2.0（只读基础层）
 - 官网: https://otoolkit.github.io/#redis
 - 公开 API: redis_* / rdtb_*；配置键前缀: RDTB_*
 - 基础层入口: lib/bootstrap.sh
@@ -15,6 +15,7 @@
 version / doctor / llms / ai [guide|commands|recipes] / cheat [list|show TOPIC]
 instance list|path|show|add|use|current|remove|validate
 info [-i NAME] / ping [-i NAME] / health [scope] [--json]
+redis info|memory|keyspace|replication|slowlog [-i NAME] [--json] [--limit N] [--timeout SEC]
 extend / embed / api
 
 ## 用法约定
@@ -23,11 +24,14 @@ extend / embed / api
 - health --json 输出单行合法 JSON；退出码 1 表示有 FAIL 项。
 - 凭证不得进入命令行参数、日志、报告；实例配置只存凭证文件引用。
 - 实例配置位于 ~/.redistoolbox/instances/<name>.conf（KEY=VALUE，不 source）。
+- redis 只读查询默认超时 5 秒（配置 RDTB_TIMEOUT 或 --timeout 覆盖）；慢日志默认隐藏命令参数；禁止 KEYS * 和 MONITOR。
+- redis_exec / redis_exec_timeout 是只读查询基础层 API。
 
 ## 退出码
 
 0 成功；1 一般错误/巡检 FAIL；2 用法错；3 前置不满足；4 网络失败；5 校验失败。
 
-## 当前骨架范围
+## 当前范围
 
-Redis 实例配置与连接、健康巡检、内存/延迟/持久化/复制/集群专项诊断、RDB/AOF 备份、ACL 与危险命令审计、现场采集。
+- 已实现：实例配置、连接探测、redis_exec 基础层、redis info/memory/keyspace/replication/slowlog 只读查询。
+- 待实现：哨兵/集群拓扑、慢查询深度分析、大 Key/前缀/TTL 采样、RDB/AOF 备份恢复、ACL 与配置审计、写操作保护。

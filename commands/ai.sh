@@ -57,6 +57,10 @@ ai_recipes() {
 连通性探测	redistoolbox ping -i prod-redis	缺少客户端或实例返回 3
 实例校验	redistoolbox instance validate prod-redis	检查必填字段与端口
 离线速查	redistoolbox cheat show keys	禁止普通巡检使用 KEYS *
+Redis 概况	redistoolbox redis info -i prod-redis	支持 --json；分区 server/memory/replication 等
+内存容量	redistoolbox redis memory -i prod-redis --json	used_memory / maxmemory / 碎片率
+主从状态	redistoolbox redis replication -i prod-redis	role / master_link_status / slaveN
+慢命令	redistoolbox redis slowlog -i prod-redis --limit 10	默认隐藏命令参数
 EOF
   return 0
 }

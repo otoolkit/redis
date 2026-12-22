@@ -610,3 +610,181 @@ redis_ping_instance() {
   if [ "$__rc" -eq 0 ]; then log_ok "Redis 连接正常: $__n"; return 0; fi
   log_error "Redis 连接失败: $__n（rc=$__rc）"; return "$SK_NET"
 }
+
+# ---------- 只读查询基础层 ----------
+
+# redis_pick_instance [EXPLICIT] —— 解析目标实例（显式 -i 优先，否则当前实例）
+redis_pick_instance() {
+  local __pi_inst=${1:-}
+  if [ -z "$__pi_inst" ]; then
+    __pi_inst=$(redis_instance_current 2>/dev/null || true)
+  fi
+  if [ -z "$__pi_inst" ]; then
+    log_error "未指定实例（用 -i NAME 或先 redistoolbox instance use NAME）"
+    return "$SK_PRECOND"
+  fi
+  printf '%s\n' "$__pi_inst"
+  return 0
+}
+
+# redis_exec INSTANCE ARGS... —— 以只读客户端方式执行 redis-cli 命令
+# 连接/认证/超时由实例 profile 决定；stdout 只输出 redis-cli 数据。
+redis_exec() {
+  local __re_inst=${1:-}
+  shift || true
+  local __re_t=${RDTB_EXEC_TIMEOUT:-}
+  if [ -z "$__re_t" ]; then
+    __re_t=$(redis_conf RDTB_TIMEOUT "5")
+  fi
+  case "$__re_t" in
+    '' | *[!0-9]*) log_error "RDTB_TIMEOUT 必须为正整数秒: $__re_t"; return "$SK_USAGE" ;;
+  esac
+  if [ "$__re_t" -le 0 ]; then
+    log_error "RDTB_TIMEOUT 必须大于 0: $__re_t"
+    return "$SK_USAGE"
+  fi
+  _redis_exec_run "$__re_inst" "$__re_t" "$@"
+}
+
+# redis_exec_timeout SECONDS INSTANCE ARGS... —— 显式超时版本
+redis_exec_timeout() {
+  local __ret_t=${1:-} __ret_inst=${2:-}
+  shift 2 || true
+  case "$__ret_t" in
+    '' | *[!0-9]*) log_error "超时时间必须为正整数秒: $__ret_t"; return "$SK_USAGE" ;;
+  esac
+  if [ "$__ret_t" -le 0 ]; then
+    log_error "超时时间必须大于 0: $__ret_t"
+    return "$SK_USAGE"
+  fi
+  _redis_exec_run "$__ret_inst" "$__ret_t" "$@"
+}
+
+_redis_exec_run() {
+  local __inst=${1:-} __t=${2:-5}
+  shift 2 || true
+  if [ -z "$__inst" ]; then
+    log_error "缺少实例名"
+    return "$SK_USAGE"
+  fi
+  local __file="" __bin="" __host="" __port="" __db="" __user="" __cred="" __pw=""
+  __file=$(redis_instance_file "$__inst") || { log_error "实例名非法: $__inst"; return "$SK_USAGE"; }
+  if [ ! -r "$__file" ]; then
+    log_error "实例不存在: $__inst"
+    return "$SK_PRECOND"
+  fi
+  __bin=$(redis_cli_bin)
+  if ! os_has_cmd "$__bin"; then
+    log_error "缺少客户端: $__bin"
+    return "$SK_PRECOND"
+  fi
+  __host=$(redis_profile_get "$__file" RDTB_HOST "127.0.0.1")
+  __port=$(redis_profile_get "$__file" RDTB_PORT "6379")
+  __db=$(redis_profile_get "$__file" RDTB_DB "0")
+  __user=$(redis_profile_get "$__file" RDTB_USER "")
+  __cred=$(redis_profile_get "$__file" RDTB_CREDENTIAL_FILE "")
+  if [ -n "$__cred" ]; then
+    if [ ! -r "$__cred" ]; then
+      log_error "凭证文件不可读: $__cred"
+      return "$SK_PRECOND"
+    fi
+    __pw=$(awk 'NF && $0 !~ /^[[:space:]]*#/ { print; exit }' "$__cred" 2>/dev/null || true)
+  fi
+
+  local -a __a=()
+  __a[${#__a[@]}]="-h"; __a[${#__a[@]}]="$__host"
+  __a[${#__a[@]}]="-p"; __a[${#__a[@]}]="$__port"
+  __a[${#__a[@]}]="-n"; __a[${#__a[@]}]="$__db"
+  if [ -n "$__user" ]; then
+    __a[${#__a[@]}]="--user"; __a[${#__a[@]}]="$__user"
+  fi
+  local __tls="" __v=""
+  __tls=$(redis_profile_get "$__file" RDTB_TLS "0")
+  case "$__tls" in
+    1 | true | yes | on)
+      __a[${#__a[@]}]="--tls"
+      __v=$(redis_profile_get "$__file" RDTB_TLS_CACERT "")
+      if [ -n "$__v" ]; then __a[${#__a[@]}]="--cacert"; __a[${#__a[@]}]="$__v"; fi
+      __v=$(redis_profile_get "$__file" RDTB_TLS_CERT "")
+      if [ -n "$__v" ]; then __a[${#__a[@]}]="--cert"; __a[${#__a[@]}]="$__v"; fi
+      __v=$(redis_profile_get "$__file" RDTB_TLS_KEY "")
+      if [ -n "$__v" ]; then __a[${#__a[@]}]="--key"; __a[${#__a[@]}]="$__v"; fi
+      ;;
+  esac
+  __a[${#__a[@]}]="--no-auth-warning"
+  local __arg=""
+  for __arg in "$@"; do
+    __a[${#__a[@]}]="$__arg"
+  done
+
+  local __err="" __out="" __rc=0 __emsg=""
+  __err=$(mktemp "${TMPDIR:-/tmp}/redistoolbox-exec.XXXXXX") || { log_error "无法创建临时文件"; return "$SK_ERR"; }
+  if [ -n "$__pw" ]; then
+    __out=$( export REDISCLI_AUTH="$__pw"; run_timeout "$__t" "$__bin" ${__a[@]+"${__a[@]}"} </dev/null 2>"$__err" ) || __rc=$?
+  else
+    __out=$( run_timeout "$__t" "$__bin" ${__a[@]+"${__a[@]}"} </dev/null 2>"$__err" ) || __rc=$?
+  fi
+  __emsg=$(awk 'NR==1 { print; exit }' "$__err" 2>/dev/null || true)
+  rm -f "$__err"
+  if [ "$__rc" -ne 0 ]; then
+    if [ "$__rc" -eq 124 ]; then
+      log_error "Redis 查询超时（${__t}s）: $__inst"
+      return "$SK_NET"
+    fi
+    case "$__emsg" in
+      *"Could not connect"* | *"Connection"* | *"connection"* | *"timed out"* | *"Timeout"* | *"No such host"* | *"Name or service not known"*)
+        log_error "Redis 连接失败: $__inst（rc=$__rc）${__emsg:+: $__emsg}"
+        return "$SK_NET"
+        ;;
+      *)
+        log_error "Redis 查询失败: $__inst（rc=$__rc）${__emsg:+: $__emsg}"
+        return "$SK_ERR"
+        ;;
+    esac
+  fi
+  case "$__out" in
+    NOAUTH* | WRONGPASS* | NOPERM* | "ERR "* | "LOADING "* | "BUSY "* | "MASTERDOWN "* | "READONLY "* | "MISCONF "* | "(error) "*)
+      __emsg=$(printf '%s\n' "$__out" | awk 'NR==1 { print; exit }')
+      log_error "Redis 返回错误: ${__emsg:-unknown}"
+      return "$SK_ERR"
+      ;;
+  esac
+  printf '%s\n' "$__out"
+  return 0
+}
+
+# redis_info_to_json —— 从 stdin 读取 INFO 文本，输出按分区嵌套的单行 JSON
+redis_info_to_json() {
+  local __ij_line="" __ij_sec="" __ij_rest="" __ij_k="" __ij_v=""
+  local __ij_out="{" __ij_first_sec=1 __ij_first_key=1
+  while IFS= read -r __ij_line || [ -n "$__ij_line" ]; do
+    __ij_line=${__ij_line%$'\r'}
+    case "$__ij_line" in
+      '# '*)
+        if [ -n "$__ij_sec" ]; then __ij_out="$__ij_out}"; fi
+        __ij_rest=${__ij_line:2}
+        __ij_sec=$(printf '%s' "${__ij_rest%% *}" | tr 'A-Z' 'a-z')
+        [ -n "$__ij_sec" ] || __ij_sec="default"
+        if [ "$__ij_first_sec" = "1" ]; then __ij_first_sec=0; else __ij_out="$__ij_out,"; fi
+        __ij_out="$__ij_out\"$(redis_json_escape "$__ij_sec")\":{"
+        __ij_first_key=1
+        ;;
+      *:*)
+        __ij_k=${__ij_line%%:*}
+        __ij_v=${__ij_line#*:}
+        if [ -z "$__ij_sec" ]; then
+          __ij_sec="default"
+          __ij_out="$__ij_out\"default\":{"
+          __ij_first_sec=0
+          __ij_first_key=1
+        fi
+        if [ "$__ij_first_key" = "1" ]; then __ij_first_key=0; else __ij_out="$__ij_out,"; fi
+        __ij_out="$__ij_out\"$(redis_json_escape "$__ij_k")\":\"$(redis_json_escape "$__ij_v")\""
+        ;;
+    esac
+  done
+  if [ -n "$__ij_sec" ]; then __ij_out="$__ij_out}"; fi
+  __ij_out="$__ij_out}"
+  printf '%s\n' "$__ij_out"
+  return 0
+}
