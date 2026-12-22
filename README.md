@@ -6,7 +6,7 @@
 
 > 当前版本 **0.3.0（只读查询 + 拓扑/配置审计 + 采样 + RDB 备份）**：已实现 `redis_exec` 基础层、`redis` 只读/拓扑/配置审计/ACL/采样子命令，以及 `backup create|list|verify` 与 `restore` 演练/落盘。
 
-> 统一官网：[https://otoolkit.github.io/#redis](https://otoolkit.github.io/#redis) · 所属组织：[OToolkit](https://github.com/otoolkit)
+> 统一官网：[OToolkit 工具箱矩阵](https://otoolkit.github.io/toolboxes/) · [AI 使用指南](https://otoolkit.github.io/ai-guide/) · [站点 llms.txt](https://otoolkit.github.io/llms.txt) · 所属组织：[OToolkit](https://github.com/otoolkit)
 
 ## 快速开始
 
