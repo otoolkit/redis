@@ -40,7 +40,7 @@ cmd_restore() {
   if [ ! -w "$__dest" ]; then log_error "目标目录不可写: $__dest"; return "$SK_PRECOND"; fi
   local __target="$__dest/$__name"
   if [ -e "$__target" ] && [ "$__force" != "1" ]; then
-    log_error "目标文件已存在: $__target（加 --force 覆盖）"
+    log_error "目标文件已存在: ${__target}（加 --force 覆盖）"
     return "$SK_PRECOND"
   fi
   if [ "$__yes" != "1" ]; then

@@ -66,7 +66,7 @@ _rdtb_inst_add() {
   redis_instance_valid_name "$__name" || { log_error "实例名非法: $__name"; return "$SK_USAGE"; }
   __dir=$(redis_instance_dir) || return $?
   __file=$(redis_instance_file "$__name") || { log_error "实例名非法: $__name"; return "$SK_USAGE"; }
-  if [ -e "$__file" ] && [ "${__inst_force:-}" != "1" ]; then log_error "实例已存在: $__name（加 --force 覆盖）"; return "$SK_PRECOND"; fi
+  if [ -e "$__file" ] && [ "${__inst_force:-}" != "1" ]; then log_error "实例已存在: ${__name}（加 --force 覆盖）"; return "$SK_PRECOND"; fi
   local __v_engine="redis"
   local __v_env="${__inst_env:-}"
   local __v_host="${__inst_host:-127.0.0.1}"

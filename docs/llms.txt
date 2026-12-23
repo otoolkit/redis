@@ -19,6 +19,7 @@
 version / doctor / llms / ai [guide|commands|recipes] / cheat [list|show TOPIC]
 instance list|path|show|add|use|current|remove|validate
 info [-i NAME] / ping [-i NAME] / health [scope] [--json]
+related [--json]
 redis info|memory|keyspace|replication|slowlog|persistence|clients|latency|sentinel|cluster|config|audit|acl|scan|bigkeys|ttl|prefix [-i NAME] [--json] [--limit N] [--count N] [--top N] [--match PATTERN] [--timeout SEC]
 backup create|list|verify [-i INSTANCE] [-o DIR] [--tag TAG] / backup verify FILE
 restore FILE [--dest DIR] [--name dump.rdb] [--apply] [--yes] [--force]

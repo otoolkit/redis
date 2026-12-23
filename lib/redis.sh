@@ -608,7 +608,7 @@ redis_ping_instance() {
   if [ -n "$__c" ]; then [ -r "$__c" ] || { log_error "凭证文件不可读: $__c"; return "$SK_PRECOND"; }; __pw=$(awk 'NF && $0 !~ /^[[:space:]]*#/ { print; exit }' "$__c" 2>/dev/null || true); fi
   if [ -n "$__pw" ]; then ( export REDISCLI_AUTH="$__pw"; run_timeout 5 "$__b" -h "$__h" -p "$__p" -n "$__db" --no-auth-warning ping </dev/null >/dev/null 2>&1 ) || __rc=$?; else run_timeout 5 "$__b" -h "$__h" -p "$__p" -n "$__db" ping </dev/null >/dev/null 2>&1 || __rc=$?; fi
   if [ "$__rc" -eq 0 ]; then log_ok "Redis 连接正常: $__n"; return 0; fi
-  log_error "Redis 连接失败: $__n（rc=$__rc）"; return "$SK_NET"
+  log_error "Redis 连接失败: ${__n}（rc=$__rc）"; return "$SK_NET"
 }
 
 # ---------- 只读查询基础层 ----------
@@ -733,11 +733,11 @@ _redis_exec_run() {
     fi
     case "$__emsg" in
       *"Could not connect"* | *"Connection"* | *"connection"* | *"timed out"* | *"Timeout"* | *"No such host"* | *"Name or service not known"*)
-        log_error "Redis 连接失败: $__inst（rc=$__rc）${__emsg:+: $__emsg}"
+        log_error "Redis 连接失败: ${__inst}（rc=$__rc）${__emsg:+: $__emsg}"
         return "$SK_NET"
         ;;
       *)
-        log_error "Redis 查询失败: $__inst（rc=$__rc）${__emsg:+: $__emsg}"
+        log_error "Redis 查询失败: ${__inst}（rc=$__rc）${__emsg:+: $__emsg}"
         return "$SK_ERR"
         ;;
     esac
@@ -857,7 +857,7 @@ redis_dump_rdb() {
   rm -f "$__err"
   if [ "$__rc" -ne 0 ]; then
     if [ "$__rc" -eq 124 ]; then log_error "RDB 导出超时（${__t}s）: $__inst"; return "$SK_NET"; fi
-    log_error "RDB 导出失败: $__inst（rc=$__rc）${__emsg:+: $__emsg}"
+    log_error "RDB 导出失败: ${__inst}（rc=$__rc）${__emsg:+: $__emsg}"
     return "$SK_NET"
   fi
   if [ ! -s "$__out" ]; then

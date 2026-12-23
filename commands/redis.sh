@@ -71,7 +71,7 @@ _rdtb_redis_info() {
   case "$__section" in
     '' | all | default | everything | server | clients | memory | persistence | stats | replication | cpu | commandstats | latencystats | errorstats | cluster | keyspace | modules) ;;
     *)
-      log_error "未知 INFO 分区: $__section（可用: all|default|server|clients|memory|persistence|stats|replication|cpu|commandstats|latencystats|errorstats|cluster|keyspace|modules）"
+      log_error "未知 INFO 分区: ${__section}（可用: all|default|server|clients|memory|persistence|stats|replication|cpu|commandstats|latencystats|errorstats|cluster|keyspace|modules）"
       return "$SK_USAGE"
       ;;
   esac
@@ -341,7 +341,7 @@ _rdtb_redis_latency() {
       [ -n "$__arg" ] || { log_error "用法: redistoolbox redis latency history EVENT"; return "$SK_USAGE"; }
       __cmd[0]="LATENCY"; __cmd[1]="HISTORY"; __cmd[2]="$__arg"
       ;;
-    *) log_error "未知 latency 动作: $__act（可用: latest|doctor|history EVENT）"; return "$SK_USAGE" ;;
+    *) log_error "未知 latency 动作: ${__act}（可用: latest|doctor|history EVENT）"; return "$SK_USAGE" ;;
   esac
   __raw=$(redis_exec "$__inst" --raw ${__cmd[@]+"${__cmd[@]}"}) || return $?
   printf '%s\n' "$__raw" | tr -d '\r'
@@ -366,7 +366,7 @@ _rdtb_redis_sentinel() {
         master-addr) __cmd[1]="get-master-addr-by-name"; __cmd[2]="$__arg" ;;
       esac
       ;;
-    *) log_error "未知 sentinel 动作: $__act（可用: masters|master NAME|replicas NAME|sentinels NAME|ckquorum NAME|master-addr NAME）"; return "$SK_USAGE" ;;
+    *) log_error "未知 sentinel 动作: ${__act}（可用: masters|master NAME|replicas NAME|sentinels NAME|ckquorum NAME|master-addr NAME）"; return "$SK_USAGE" ;;
   esac
   __raw=$(redis_exec "$__inst" --raw ${__cmd[@]+"${__cmd[@]}"}) || return $?
   printf '%s\n' "$__raw" | tr -d '\r'
@@ -399,7 +399,7 @@ EOF
       ;;
     nodes) __raw=$(redis_exec "$__inst" --raw CLUSTER NODES) || return $?; printf '%s\n' "$__raw" | tr -d '\r' ;;
     slots) __raw=$(redis_exec "$__inst" --raw CLUSTER SLOTS) || return $?; printf '%s\n' "$__raw" | tr -d '\r' ;;
-    *) log_error "未知 cluster 动作: $__act（可用: info|nodes|slots）"; return "$SK_USAGE" ;;
+    *) log_error "未知 cluster 动作: ${__act}（可用: info|nodes|slots）"; return "$SK_USAGE" ;;
   esac
   return 0
 }
@@ -438,7 +438,7 @@ _rdtb_redis_config() {
       __raw=$(redis_exec "$__inst" --raw CONFIG GET '*') || return $?
       __pairs=$(printf '%s\n' "$__raw" | tr -d '\r' | awk 'NR % 2 == 1 { k=$0; next } { print k "\t" $0 }')
       ;;
-    *) log_error "未知 config 动作: $__act（可用: show|get PATTERN）"; return "$SK_USAGE" ;;
+    *) log_error "未知 config 动作: ${__act}（可用: show|get PATTERN）"; return "$SK_USAGE" ;;
   esac
   if [ -z "$__pairs" ]; then log_error "CONFIG 返回为空或不可用: $__inst"; return "$SK_ERR"; fi
   if [ "$__json" = "1" ]; then
@@ -522,7 +522,7 @@ _rdtb_redis_acl() {
       case "$__arg" in *[!A-Za-z0-9_.-@]*) log_error "用户名非法: $__arg"; return "$SK_USAGE" ;; esac
       __cmd[0]="ACL"; __cmd[1]="GETUSER"; __cmd[2]="$__arg"
       ;;
-    *) log_error "未知 acl 动作: $__act（可用: whoami|list|cat [CATEGORY]|getuser USER）"; return "$SK_USAGE" ;;
+    *) log_error "未知 acl 动作: ${__act}（可用: whoami|list|cat [CATEGORY]|getuser USER）"; return "$SK_USAGE" ;;
   esac
   __raw=$(redis_exec "$__inst" --raw ${__cmd[@]+"${__cmd[@]}"}) || return $?
   printf '%s\n' "$__raw" | tr -d '\r' | sed -E 's/#[0-9A-Fa-f]+/#<redacted>/g'
