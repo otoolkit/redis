@@ -13,7 +13,7 @@ cmd_health() {
   if [ "$__json" = "1" ]; then RDTB_CHECK_QUIET=1; export RDTB_CHECK_QUIET; fi
   redis_check_begin "Redis 健康巡检"
   if [ -n "${SHELLKIT_ROOT:-}" ] && [ -r "$SHELLKIT_ROOT/lib/bootstrap.sh" ]; then redis_check_ok "shellkit 已加载: ${SHELLKIT_ROOT}"; else redis_check_fail "shellkit 未加载"; fi
-  if [ -f "$APP_ROOT/VERSION" ]; then redis_check_ok "工程版本文件存在: $(tr -d '[:space:]' <"$APP_ROOT/VERSION" 2>/dev/null || printf '?')"; else redis_check_fail "缺少 VERSION 文件"; fi
+  if [ -f "${RDTB_ROOT:-$APP_ROOT}/VERSION" ]; then redis_check_ok "工程版本文件存在: $(tr -d '[:space:]' <"${RDTB_ROOT:-$APP_ROOT}/VERSION" 2>/dev/null || printf '?')"; else redis_check_fail "缺少 VERSION 文件"; fi
   __h_dir=$(redis_instance_dir) || __h_dir=""
   if [ -d "$__h_dir" ]; then __h_count=$(find "$__h_dir" -maxdepth 1 -name '*.conf' 2>/dev/null | redis_count_lines); fi
   if [ "$__h_count" -gt 0 ]; then redis_check_ok "已注册实例配置: ${__h_count} 个"; else redis_check_skip "尚未注册实例（redistoolbox instance add NAME）"; fi
