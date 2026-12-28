@@ -844,8 +844,14 @@ redis_dump_rdb() {
   esac
   __a[${#__a[@]}]="--no-auth-warning"
   __a[${#__a[@]}]="--rdb"; __a[${#__a[@]}]="$__out"
-  local __t=${RDTB_EXEC_TIMEOUT:-}
-  [ -n "$__t" ] || __t=$(redis_conf RDTB_TIMEOUT "5")
+  # RDB 导出要给服务端 fork + 全量传输留时间：查询超时默认 5s 太短，
+  # 哪怕几十 KB 的实例在 fork/落盘慢时也会被判超时。单独给 60s 默认值。
+  local __t=${RDTB_BACKUP_TIMEOUT:-${RDTB_EXEC_TIMEOUT:-}}
+  [ -n "$__t" ] || __t=$(redis_conf RDTB_BACKUP_TIMEOUT "60")
+  case "$__t" in
+    '' | *[!0-9]*) log_error "RDTB_BACKUP_TIMEOUT 必须为正整数秒: $__t"; return "$SK_USAGE" ;;
+  esac
+  [ "$__t" -gt 0 ] || { log_error "RDTB_BACKUP_TIMEOUT 必须大于 0"; return "$SK_USAGE"; }
   local __err="" __rc=0 __emsg=""
   __err=$(mktemp "${TMPDIR:-/tmp}/redistoolbox-rdb.XXXXXX") || return "$SK_ERR"
   if [ -n "$__pw" ]; then

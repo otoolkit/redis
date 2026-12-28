@@ -29,7 +29,7 @@ cmd_backup() {
 
 _rdtb_backup_create() {
   local __instarg=${1:-} __outdir=${2:-} __tag=${3:-} __inst="" __dir="" __file=""
-  local __f="" __host="" __port="" __size="" __sha=""
+  local __f="" __host="" __port="" __size="" __sha="" __rc=0
   __inst=$(redis_pick_instance "$__instarg") || return $?
   __dir=${__outdir:-$(redis_conf RDTB_BACKUP_DIR "$HOME/.local/share/redistoolbox/backups")}
   fs_ensure_dir "$__dir" 700 || return "$SK_ERR"
@@ -41,7 +41,7 @@ _rdtb_backup_create() {
   if [ -e "$__file" ]; then __file="$__dir/$__inst${__tag:+-$__tag}-$(redis_ts)-$$.rdb"; fi
   if [ -e "$__file" ]; then log_error "备份文件已存在: $__file"; return "$SK_PRECOND"; fi
   log_info "导出 RDB 备份: $__inst -> $__file"
-  redis_dump_rdb "$__inst" "$__file" || { rm -f "$__file"; return $?; }
+  redis_dump_rdb "$__inst" "$__file" || { __rc=$?; rm -f "$__file"; return "$__rc"; }
   chmod 600 "$__file" 2>/dev/null || true
   __f=$(redis_instance_file "$__inst") || { rm -f "$__file"; return "$SK_ERR"; }
   __host=$(redis_profile_get "$__f" RDTB_HOST "127.0.0.1")

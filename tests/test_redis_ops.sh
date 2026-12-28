@@ -17,7 +17,10 @@ cat > "$TEST_TMP_ROOT/mockbin-redis-ops/redis-cli" <<'SH'
 printf '%s\n' "$*" >> "$MOCK_LOG"
 prev=""
 for a in "$@"; do
-  if [ "$prev" = "--rdb" ]; then printf 'REDIS0011-fake-rdb\n' > "$a"; exit 0; fi
+  if [ "$prev" = "--rdb" ]; then
+    if [ "${MOCK_RDB_FAIL:-0}" = "1" ]; then exit 1; fi
+    printf 'REDIS0011-fake-rdb\n' > "$a"; exit 0
+  fi
   prev="$a"
 done
 port="6379"
@@ -203,6 +206,14 @@ out=$("$ENTRY" backup list -o "$BK_DIR" 2>/dev/null)
 assert_exit_code 0 "$ENTRY" backup list -o "$BK_DIR"
 assert_contains "$out" "demo" "backup list shows instance"
 assert_contains "$out" "t1" "backup list shows tag"
+
+# CASE: RDB 导出失败必须非 0（曾被 rm -f 覆盖成 0）且不留下半成品
+_FAIL_DIR="$TEST_TMP_ROOT/backups-fail"
+rc=0
+MOCK_RDB_FAIL=1 "$ENTRY" backup create -i demo -o "$_FAIL_DIR" >"$TEST_TMP_ROOT/rdb-fail.out" 2>"$TEST_TMP_ROOT/rdb-fail.err" || rc=$?
+assert_eq "4" "$rc" "backup create returns 4 when RDB export fails"
+assert_not_contains "$(cat "$TEST_TMP_ROOT/rdb-fail.out")" "备份完成" "failed backup must not print success"
+assert_false test -e "$_FAIL_DIR"/demo-*.rdb
 
 # CASE: restore 演练 / apply
 out=$("$ENTRY" restore "$FILE" 2>/dev/null)

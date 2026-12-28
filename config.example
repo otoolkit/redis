@@ -10,5 +10,9 @@
 # ---- 客户端 ----
 # RDTB_CLIENT=redis-cli
 
+# ---- 备份 ----
+# RDB 导出超时（秒），默认 60
+# RDTB_BACKUP_TIMEOUT=60
+
 # ---- 操作留痕 ----
 # RDTB_LOG_KEEP_DAYS=30

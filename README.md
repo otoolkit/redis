@@ -4,7 +4,7 @@
 
 离线可用、可交互、可扩展的 Redis 运维工具箱，支持 Redis / Valkey / Sentinel / Cluster。
 
-> 当前版本 **0.3.0（只读查询 + 拓扑/配置审计 + 采样 + RDB 备份）**：已实现 `redis_exec` 基础层、`redis` 只读/拓扑/配置审计/ACL/采样子命令，以及 `backup create|list|verify` 与 `restore` 演练/落盘。
+> 当前版本 **0.3.1（只读查询 + 拓扑/配置审计 + 采样 + RDB 备份）**：已实现 `redis_exec` 基础层、`redis` 只读/拓扑/配置审计/ACL/采样子命令，以及 `backup create|list|verify` 与 `restore` 演练/落盘。
 
 > 统一官网：[OToolkit 工具箱矩阵](https://otoolkit.github.io/toolboxes/) · 人工使用：[离线使用指南](https://otoolkit.github.io/usage/) · 可选 AI：[AI 使用指南](https://otoolkit.github.io/ai-guide/) / [llms.txt](https://otoolkit.github.io/llms.txt) · 所属组织：[OToolkit](https://github.com/otoolkit)
 
@@ -69,7 +69,7 @@
     redistoolbox redis slowlog [--limit N] [-i NAME] [--json]
 
 - 连接与认证来自实例 profile，密码通过凭证文件读取并以 `REDISCLI_AUTH` 注入子进程，不进入命令行参数与日志。
-- 默认超时 5 秒，可通过 `--timeout` 或配置 `RDTB_TIMEOUT` 覆盖。
+- 只读查询默认超时 5 秒，可通过 `--timeout` 或配置 `RDTB_TIMEOUT` 覆盖；RDB 备份导出默认超时 60 秒，可用 `RDTB_BACKUP_TIMEOUT` 覆盖。
 - `slowlog` 默认只显示 ID/时间/耗时/命令名，参数以 `<redacted>` 隐藏；`--limit` 范围 1..128，默认 10。
 - `redis info` 默认输出原始 INFO；`--json` 输出按分区嵌套的单行 JSON。
 - 其它只读能力：`persistence`、`clients`、`latency [latest|doctor|history EVENT]`、`sentinel <masters|master NAME|replicas NAME|sentinels NAME|ckquorum NAME|master-addr NAME>`、`cluster <info|nodes|slots>`、`config <show|get PATTERN>`、`audit`、`acl <whoami|list|cat|getuser USER>`。
